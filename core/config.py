@@ -33,7 +33,7 @@ class Settings(BaseSettings):
     REDE_PASTA_CONSOLIDADO: str = r"C:\Digitaly\EnvioCartaoPonto\data\consolidado"
     REDE_PASTA_INDIVIDUAIS: str = r"C:\Digitaly\EnvioCartaoPonto\data\individuais"
     REDE_PASTA_RELATORIOS: str = r"C:\Digitaly\EnvioCartaoPonto\data\relatorios"
-    PLANILHA_COLABORADORES_PATH: str = r"C:\Digitaly\EnvioCartaoPonto\data\colaboradores.xlsx"
+    PLANILHA_COLABORADORES_PATH: str = r"V:\grp-aud-doc\DIGITALY_CARTAO_PONTO\colaboradores.xlsx"
 
     # Senior Desktop (Automação por Imagem)
     SENIOR_EXECUTAVEL_HML: Optional[str] = None
