@@ -1110,6 +1110,8 @@ def _processar_disparo_emails_lote(
     obter_pdf_por_matricula,
     pasta_relatorios: Path,
     modo: str,
+    data_inicio_filtro: str = "",
+    data_fim_filtro: str = "",
 ) -> tuple[int, int]:
     """Executa o envio de e-mails para a lista de colaboradores e gera a planilha de controle."""
     from datetime import datetime
@@ -1160,11 +1162,20 @@ def _processar_disparo_emails_lote(
         registros_execucao.append(registro)
 
     try:
+        if not data_inicio_filtro or not data_fim_filtro:
+            from services.senior_service import SeniorService
+
+            data_ini_padrao, data_fim_padrao = SeniorService().calcular_periodo_pdd()
+            data_inicio_filtro = data_inicio_filtro or data_ini_padrao
+            data_fim_filtro = data_fim_filtro or data_fim_padrao
+
         pasta_relatorios.mkdir(parents=True, exist_ok=True)
         caminho_relatorio = RelatorioService().gerar_relatorio_execucao(
             registros=registros_execucao,
             pasta_destino=pasta_relatorios,
             momento_execucao=datetime.now(),
+            data_inicio_filtro=data_inicio_filtro,
+            data_fim_filtro=data_fim_filtro,
         )
         _ok(f"Relatório de Controle gerado: {caminho_relatorio}")
     except Exception as erro_relatorio:
@@ -1601,6 +1612,8 @@ def senior_fluxo(
             obter_pdf_por_matricula=lambda matricula: mapa_individuais.get(matricula),
             pasta_relatorios=arquivo_salvo.parent / "relatorios",
             modo="04",
+            data_inicio_filtro=data_ini_calc,
+            data_fim_filtro=data_fim_calc,
         )
         _ok(f"Etapa 7 concluída! {total_envios} e-mails enviados ({total_erros} erros).")
         _ok("Fluxo geral executado com sucesso!")
