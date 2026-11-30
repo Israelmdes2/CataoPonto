@@ -184,6 +184,8 @@ class OrquestradorCartaoPonto:
                 registros=registros_relatorio,
                 pasta_destino=settings.REDE_PASTA_RELATORIOS,
                 momento_execucao=momento_inicio,
+                data_inicio_filtro=periodo.data_inicial,
+                data_fim_filtro=periodo.data_final,
             )
         except Exception as erro_relatorio:
             logger.error(f"Erro ao gerar planilha de relatório: {erro_relatorio}", exc_info=True)
