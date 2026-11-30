@@ -1606,12 +1606,17 @@ def senior_fluxo(
             _ok("Fluxo geral executado com sucesso!")
             return
 
+        from datetime import datetime as _dt
+
+        dia_atual = _dt.now().day
+        modo_envio = "30" if dia_atual == 30 else ("20" if dia_atual == 20 else "04")
+
         colaboradores = ColaboradoresService.carregar_colaboradores()
         total_envios, total_erros = _processar_disparo_emails_lote(
             colaboradores=colaboradores,
             obter_pdf_por_matricula=lambda matricula: mapa_individuais.get(matricula),
             pasta_relatorios=arquivo_salvo.parent / "relatorios",
-            modo="04",
+            modo=modo_envio,
             data_inicio_filtro=data_ini_calc,
             data_fim_filtro=data_fim_calc,
         )
@@ -1741,7 +1746,7 @@ def senior_separar_pdfs(
 
 @app.command("senior-enviar-emails")
 def senior_enviar_emails(
-    modo: str = typer.Option("04", "--modo", "-m", help="Modo do PDD: 04, 20 ou 30"),
+    modo: str = typer.Option("auto", "--modo", "-m", help="Modo do PDD: auto, 04, 20 ou 30"),
     pasta_individuais: str = typer.Option("", "--individuais", "-i", help="Pasta contendo os PDFs individuais"),
     planilha: str = typer.Option("", "--planilha", "-p", help="Caminho da planilha de colaboradores"),
     matricula: str = typer.Option("", "--matricula", "-mat", help="Filtra por matrícula específica para teste"),
@@ -1751,7 +1756,14 @@ def senior_enviar_emails(
     from core.config import settings
     from services.colaboradores_service import ColaboradoresService
 
-    _sec(f"Passo 10: Disparo de E-mails aos Colaboradores (Modo Dia {modo})")
+    modo_informado = str(_val(modo, "auto")).strip().lower()
+    if modo_informado == "auto":
+        dia_atual = datetime.now().day
+        modo_aplicado = "30" if dia_atual == 30 else ("20" if dia_atual == 20 else "04")
+    else:
+        modo_aplicado = modo_informado
+
+    _sec(f"Passo 10: Disparo de E-mails aos Colaboradores (Modo Dia {modo_aplicado})")
     data_hoje = datetime.now().strftime("%d%m%Y")
     pasta_base = Path(settings.REDE_PASTA_CONSOLIDADO)
     pasta_dia = pasta_base / data_hoje
@@ -1795,7 +1807,7 @@ def senior_enviar_emails(
         colaboradores=colaboradores,
         obter_pdf_por_matricula=_buscar_pdf_individual,
         pasta_relatorios=pasta_relatorios,
-        modo=modo,
+        modo=modo_aplicado,
     )
     _ok(f"Disparo concluído: {total_envios} e-mails enviados com sucesso ({total_erros} falhas).")
 

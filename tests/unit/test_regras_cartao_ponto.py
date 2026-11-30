@@ -34,13 +34,14 @@ def test_calculo_periodo_dia_04():
 def test_conteudo_email_conferencia():
     assunto, corpo = EmailService.obter_conteudo_email("Carlos Silva", modo="20")
     assert assunto == "Espelho de Ponto – Conferência das Marcações"
-    assert "Prezado(a) Carlos Silva" in corpo
-    assert "conferência das marcações" in corpo
+    assert "Prezado(a) colaborador(a)," in corpo
+    assert "Encaminhamos o espelho de ponto referente ao período para conferência das marcações registradas." in corpo
+    assert "Esta mensagem é enviada automaticamente." in corpo
 
 
 def test_conteudo_email_fechamento():
     assunto, corpo = EmailService.obter_conteudo_email("Carlos Silva", modo="30")
-    assert assunto == "Espelho de Ponto – Fechamento do Período"
-    assert "Prezado(a) Carlos Silva" in corpo
-    assert "Segue o espelho de ponto finalizado" in corpo
+    assert assunto == "Espelho de Ponto – Finalizado"
+    assert "Prezado(a) colaborador(a)," in corpo
+    assert "Segue o espelho de ponto finalizado." in corpo
 

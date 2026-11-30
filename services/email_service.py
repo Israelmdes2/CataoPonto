@@ -41,10 +41,10 @@ class EmailService:
 
     @staticmethod
     def obter_conteudo_email(nome_colaborador: str, modo: str) -> tuple[str, str]:
-        """Retorna assunto e corpo do e-mail conforme o modo do PDD (conferência ou fechamento)."""
-        if modo == "30":
-            assunto = "Espelho de Ponto – Fechamento do Período"
-            corpo = f"""Prezado(a) {nome_colaborador},
+        """Retorna assunto e corpo do e-mail conforme o modo do PDD (finalizado no dia 30 ou conferência)."""
+        if str(modo).strip() == "30":
+            assunto = "Espelho de Ponto – Finalizado"
+            corpo = """Prezado(a) colaborador(a),
 
 Segue o espelho de ponto finalizado.
 
@@ -54,14 +54,17 @@ Departamento Pessoal"""
             return assunto, corpo
 
         assunto = "Espelho de Ponto – Conferência das Marcações"
-        corpo = f"""Prezado(a) {nome_colaborador},
+        corpo = """Prezado(a) colaborador(a),
 
-Você está recebendo o espelho de ponto para conferência das marcações realizadas no período.
-Pedimos que confira os registros e, caso identifique alguma divergência ou necessidade de ajuste, solicite imediatamente a correção ao seu gestor, para que os ajustes sejam realizados dentro do prazo e não haja impacto no processamento da folha de pagamento.
+Encaminhamos o espelho de ponto referente ao período para conferência das marcações registradas.
 
-Atenção: este espelho de ponto ainda não está finalizado e é destinado exclusivamente à conferência das marcações.
+Solicitamos que verifique atentamente as informações e, caso identifique alguma divergência ou necessidade de ajuste, comunique imediatamente seu gestor, para que as devidas correções sejam realizadas dentro do prazo, evitando impactos no processamento da folha de pagamento.
 
-Contamos com sua colaboração!
+Atenção: O espelho de ponto encaminhado ainda não está finalizado e destina-se exclusivamente à conferência das marcações.
+
+“Esta mensagem é enviada automaticamente. Portanto, não responda a este e-mail. Em caso de divergências ou necessidade de correção, entre em contato diretamente com seu gestor imediato.”
+
+Agradecemos a atenção e a colaboração de todos.
 
 Atenciosamente,
 
