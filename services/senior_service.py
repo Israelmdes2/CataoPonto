@@ -498,13 +498,11 @@ class SeniorService:
         return False
 
     def _aguardar_modal_valores_entrada(self, timeout_janela: int) -> Optional[Tuple[int, int]]:
-        """Aguarda a abertura do modal Valores de Entrada usando múltiplos marcadores visuais."""
+        """Aguarda a abertura do modal Valores de Entrada usando marcadores principais da janela."""
         marcadores = (
-            (self._obter_template("titulo_valores_entrada.png"), (0.85, 0.75, 0.65)),
-            (self._obter_template("aba_entrada.png"), (0.85, 0.72)),
-            (self._obter_template("botao_ok_entrada.png"), (0.85, 0.72)),
-            (self._obter_template("label_data_inicial_texto.png"), (0.85, 0.72)),
-            (self._obter_template("label_data_inicial.png"), (0.85, 0.70)),
+            (self._obter_template("aba_entrada.png"), (0.88, 0.78)),
+            (self._obter_template("botao_ok_entrada.png"), (0.88, 0.78)),
+            (self._obter_template("titulo_valores_entrada.png"), (0.88, 0.78)),
         )
         inicio_espera = time.time()
         while time.time() - inicio_espera < timeout_janela:
@@ -515,50 +513,80 @@ class SeniorService:
             time.sleep(1.0)
         return None
 
-    def _localizar_campo_data_inicial(
+    def _localizar_campos_data(
         self,
         posicao_referencia: Tuple[int, int],
-    ) -> Tuple[int, int]:
-        """Localiza a coordenada de clique no início dos dígitos do campo Data Inicial."""
-        posicao = self._localizar_com_confiancas(
-            self._obter_template("label_data_inicial_texto.png"),
-            (0.88, 0.78, 0.68),
+    ) -> tuple[Tuple[int, int], Tuple[int, int]]:
+        """Localiza e valida geometricamente os campos Data Inicial e Data Final para evitar cliques fora do alvo."""
+        pos_aba = self._localizar_com_confiancas(
+            self._obter_template("aba_entrada.png"),
+            (0.88, 0.78, 0.70),
         )
-        if posicao:
-            return posicao[0] + 45, posicao[1]
-
-        posicao = self._localizar_com_confiancas(
-            self._obter_template("campo_data_inicial_box.png"),
-            (0.85, 0.70),
-        )
-        if posicao:
-            return posicao[0] - 15, posicao[1]
-
-        posicao = self._localizar_com_confiancas(
-            self._obter_template("label_data_inicial.png"),
-            (0.65,),
-        )
-        if posicao:
-            return posicao[0] + 80, posicao[1]
-
-        posicao = self._localizar_com_confiancas(
+        pos_ok = self._localizar_com_confiancas(
             self._obter_template("botao_ok_entrada.png"),
-            (0.65,),
+            (0.88, 0.78, 0.70),
         )
-        if posicao:
-            return posicao[0] - 635, posicao[1] + 20
-
-        return posicao_referencia[0] - 15, posicao_referencia[1] + 50
-
-    def _localizar_campo_data_final(self, campo_inicial: Tuple[int, int]) -> Tuple[int, int]:
-        """Localiza a coordenada de clique no início dos dígitos do campo Data Final."""
-        posicao = self._localizar_com_confiancas(
+        pos_ini = self._localizar_com_confiancas(
+            self._obter_template("label_data_inicial_texto.png"),
+            (0.90, 0.82, 0.75),
+        )
+        pos_fim = self._localizar_com_confiancas(
             self._obter_template("label_data_final_texto.png"),
-            (0.88, 0.78, 0.68),
+            (0.90, 0.82, 0.75),
         )
-        if posicao:
-            return posicao[0] + 45, posicao[1]
-        return campo_inicial[0], campo_inicial[1] + 27
+
+        # Âncora de referência superior da aba/modal (evita falsos positivos na metade inferior da tela)
+        y_topo_ref = pos_aba[1] if pos_aba else (pos_ok[1] - 3 if pos_ok else None)
+
+        def _esta_na_regiao_topo(ponto: Optional[Tuple[int, int]]) -> bool:
+            if not ponto:
+                return False
+            if y_topo_ref is None:
+                return True
+            return 12 <= (ponto[1] - y_topo_ref) <= 85
+
+        ini_valido = pos_ini if _esta_na_regiao_topo(pos_ini) else None
+        fim_valido = pos_fim if _esta_na_regiao_topo(pos_fim) else None
+
+        if ini_valido and fim_valido:
+            delta_y = fim_valido[1] - ini_valido[1]
+            delta_x = abs(fim_valido[0] - ini_valido[0])
+            if 18 <= delta_y <= 36 and delta_x <= 25:
+                return (ini_valido[0] + 45, ini_valido[1]), (fim_valido[0] + 45, fim_valido[1])
+
+        if fim_valido:
+            campo_fim = (fim_valido[0] + 45, fim_valido[1])
+            campo_ini = (campo_fim[0], campo_fim[1] - 27)
+            return campo_ini, campo_fim
+
+        if ini_valido:
+            campo_ini = (ini_valido[0] + 45, ini_valido[1])
+            campo_fim = (campo_ini[0], campo_ini[1] + 27)
+            return campo_ini, campo_fim
+
+        if pos_aba:
+            campo_ini = (pos_aba[0] + 143, pos_aba[1] + 28)
+            campo_fim = (pos_aba[0] + 143, pos_aba[1] + 55)
+            return campo_ini, campo_fim
+
+        if pos_ok:
+            campo_ini = (pos_ok[0] - 650, pos_ok[1] + 25)
+            campo_fim = (pos_ok[0] - 650, pos_ok[1] + 52)
+            return campo_ini, campo_fim
+
+        campo_ini = (posicao_referencia[0] + 143, posicao_referencia[1] + 28)
+        return campo_ini, (campo_ini[0], campo_ini[1] + 27)
+
+    @staticmethod
+    def _digitar_campo_data(coord_x: int, coord_y: int, data_ddmmaaaa: str) -> None:
+        """Garante foco no campo de data, posiciona no início (Home) e digita os 8 dígitos."""
+        gui.click(coord_x, coord_y)
+        time.sleep(0.25)
+        gui.click(coord_x, coord_y)
+        time.sleep(0.2)
+        gui.press("home")
+        time.sleep(0.15)
+        gui.type_text(data_ddmmaaaa.replace("/", ""), interval=0.25)
 
     def preencher_datas_e_gerar(
         self,
@@ -566,7 +594,7 @@ class SeniorService:
         data_final: Optional[str] = None,
         timeout_janela: int = 30,
     ) -> bool:
-        """Preenche Data Inicial e Final no modal Valores de Entrada com digitação cadenciada e aciona Ok."""
+        """Preenche Data Inicial e Final no modal Valores de Entrada com validação geométrica e aciona Ok."""
         if not data_inicial or not data_final:
             data_inicial, data_final = self.calcular_periodo_pdd()
 
@@ -579,27 +607,24 @@ class SeniorService:
             logger.error("Tela 'Valores de Entrada' não identificada.")
             return False
 
-        # Pausa solicitada pelo usuário após detectar a tela antes de iniciar a digitação
-        print("  [OK] Tela 'Valores de Entrada' confirmada. Aguardando 5s para digitar...")
-        time.sleep(5.0)
+        # Pausa após detectar a tela para estabilização do modal antes de localizar e digitar
+        print("  [OK] Tela 'Valores de Entrada' confirmada. Aguardando 3s para digitar...")
+        time.sleep(3.0)
 
-        x_ini, y_ini = self._localizar_campo_data_inicial(posicao_tela)
-        gui.click(x_ini, y_ini)
-        time.sleep(0.5)
-        gui.type_text(data_inicial.replace("/", ""), interval=0.5)
-        print(f"  [OK] Data Inicial preenchida: {data_inicial}")
-        time.sleep(0.5)
+        (x_ini, y_ini), (x_fim, y_fim) = self._localizar_campos_data(posicao_tela)
+        logger.info(f"Coordenadas validadas -> Data Inicial=({x_ini}, {y_ini}) | Data Final=({x_fim}, {y_fim})")
 
-        x_fim, y_fim = self._localizar_campo_data_final((x_ini, y_ini))
-        gui.click(x_fim, y_fim)
-        time.sleep(0.5)
-        gui.type_text(data_final.replace("/", ""), interval=0.5)
-        print(f"  [OK] Data Final preenchida:   {data_final}")
-        time.sleep(0.5)
+        self._digitar_campo_data(x_ini, y_ini, data_inicial)
+        print(f"  [OK] Data Inicial preenchida: {data_inicial} (pos: {x_ini}, {y_ini})")
+        time.sleep(0.35)
+
+        self._digitar_campo_data(x_fim, y_fim, data_final)
+        print(f"  [OK] Data Final preenchida:   {data_final} (pos: {x_fim}, {y_fim})")
+        time.sleep(0.4)
 
         # Pausa para conferência visual antes de confirmar o modal
-        print("  [..] Aguardando 5s antes de clicar em Ok...")
-        time.sleep(5.0)
+        print("  [..] Aguardando 3s antes de clicar em Ok...")
+        time.sleep(3.0)
 
         posicao_ok = self._localizar_com_confiancas(
             self._obter_template("botao_ok_entrada.png"),

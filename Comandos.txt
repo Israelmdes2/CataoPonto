@@ -3,6 +3,9 @@
 # - Fluxo completo usando o Modelo 001 ('Cartão Ponto Simples'):
 .venv\Scripts\python.exe manage.py senior-fluxo-001
 
+# - Fechamento atrasado do dia 30 (usa último período fechado, ex: 20/10/2026 a 19/11/2026, e e-mail Finalizado):
+.venv\Scripts\python.exe manage.py senior-fechamento-30
+
 #EXECUTA MAS NÃO ENVIA E-MAIL
 .venv\Scripts\python.exe manage.py senior-extrair
 
