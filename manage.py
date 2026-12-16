@@ -1268,10 +1268,19 @@ def senior_login(
         time.sleep(1.2)
 
     if not posicao_botao:
+        from datetime import datetime as _dt
+
+        pasta_logs = Path("logs")
+        pasta_logs.mkdir(parents=True, exist_ok=True)
+        caminho_print_erro = pasta_logs / f"erro_login_{_dt.now().strftime('%d%m%Y_%H%M%S')}.png"
         try:
-            gui.screenshot(save_to=str(pasta_prints / "erro_login_nao_encontrado.png"))
-        except Exception:
-            pass
+            gui.screenshot(save_to=str(caminho_print_erro))
+            _info(f"Print de diagnóstico salvo em: {caminho_print_erro}")
+        except Exception as erro_print:
+            _warn(
+                "Não foi possível capturar print da tela "
+                f"(sessão do Windows possivelmente bloqueada/desconectada): {erro_print}"
+            )
         _err(f"Botão 'Autenticar' não encontrado após {timeout}s.")
         raise typer.Exit(1)
 
@@ -1532,6 +1541,9 @@ def senior_fluxo(
     selecionar_702: bool = typer.Option(True, "--selecionar-702/--sem-702", help="Executar o Passo 5 (Seleção do Modelo)"),
     modelo: str = typer.Option("702", "--modelo", "-mod", help="Modelo do relatório: 702 ou 001"),
     enviar_emails: bool = typer.Option(True, "--enviar-emails/--sem-emails", help="Enviar os e-mails após separar os PDFs"),
+    data_inicial: str = typer.Option("", "--data-inicial", "-di", help="Data inicial do filtro (DD/MM/AAAA). Padrão: automático"),
+    data_final: str = typer.Option("", "--data-final", "-df", help="Data final do filtro (DD/MM/AAAA). Padrão: automático"),
+    modo: str = typer.Option("auto", "--modo", "-m", help="Modo do e-mail: auto, 04, 20 ou 30"),
 ):
     """Executa o fluxo completo: Login -> Menus -> Modelo -> Datas -> Salvar PDF -> Fechar Senior -> Separar PDFs -> E-mails."""
     import time
@@ -1548,6 +1560,9 @@ def senior_fluxo(
     selecionar_702 = _val(selecionar_702, True)
     modelo_codigo = str(_val(modelo, "702")).strip().zfill(3)
     enviar_emails = _val(enviar_emails, True)
+    data_inicial_val = str(_val(data_inicial, "")).strip()
+    data_final_val = str(_val(data_final, "")).strip()
+    modo_val = str(_val(modo, "auto")).strip().lower()
 
     _sec(f"Fluxo Geral Senior: Modelo {modelo_codigo} ({ambiente})")
 
@@ -1578,7 +1593,10 @@ def senior_fluxo(
             return
         _ok(f"Modelo {modelo_codigo} selecionado!")
 
-        data_ini_calc, data_fim_calc = servico.calcular_periodo_pdd()
+        if data_inicial_val and data_final_val:
+            data_ini_calc, data_fim_calc = data_inicial_val, data_final_val
+        else:
+            data_ini_calc, data_fim_calc = servico.calcular_periodo_pdd()
         if not servico.preencher_datas_e_gerar(data_inicial=data_ini_calc, data_final=data_fim_calc, timeout_janela=15):
             _warn("Não foi possível preencher os Valores de Entrada.")
             return
@@ -1608,8 +1626,11 @@ def senior_fluxo(
 
         from datetime import datetime as _dt
 
-        dia_atual = _dt.now().day
-        modo_envio = "30" if dia_atual == 30 else ("20" if dia_atual == 20 else "04")
+        if modo_val in ("04", "20", "30"):
+            modo_envio = modo_val
+        else:
+            dia_atual = _dt.now().day
+            modo_envio = "30" if dia_atual == 30 else ("20" if dia_atual == 20 else "04")
 
         colaboradores = ColaboradoresService.carregar_colaboradores()
         total_envios, total_erros = _processar_disparo_emails_lote(
@@ -1636,6 +1657,9 @@ def senior_fluxo_001(
     timeout: int = typer.Option(60, "--timeout", "-t", help="Timeout para aguardar telas e elementos"),
     confidence: float = typer.Option(0.70, "--confidence", "-c", help="Nível de confiança visual"),
     enviar_emails: bool = typer.Option(True, "--enviar-emails/--sem-emails", help="Enviar os e-mails após separar os PDFs"),
+    data_inicial: str = typer.Option("", "--data-inicial", "-di", help="Data inicial do filtro (DD/MM/AAAA). Padrão: automático"),
+    data_final: str = typer.Option("", "--data-final", "-df", help="Data final do filtro (DD/MM/AAAA). Padrão: automático"),
+    modo: str = typer.Option("auto", "--modo", "-m", help="Modo do e-mail: auto, 04, 20 ou 30"),
 ):
     """Executa o fluxo completo ponta a ponta utilizando o Modelo 001 ('Cartão Ponto Simples')."""
     senior_fluxo(
@@ -1648,6 +1672,52 @@ def senior_fluxo_001(
         selecionar_702=True,
         modelo="001",
         enviar_emails=enviar_emails,
+        data_inicial=data_inicial,
+        data_final=data_final,
+        modo=modo,
+    )
+
+
+@app.command("senior-fechamento-30")
+def senior_fechamento_30(
+    usuario: str = typer.Option("", "--user", "-u", help="Usuário do Senior (busca do .env se omitido)"),
+    senha: str = typer.Option("", "--password", "-p", help="Senha do Senior (busca do .env se omitido)"),
+    abrir: bool = typer.Option(True, "--abrir/--no-abrir", help="Abrir o Senior antes da autenticação"),
+    ambiente: str = typer.Option("producao", "--ambiente", "-a", help="Ambiente: homologacao ou producao"),
+    timeout: int = typer.Option(60, "--timeout", "-t", help="Timeout para aguardar telas e elementos"),
+    confidence: float = typer.Option(0.70, "--confidence", "-c", help="Nível de confiança visual"),
+    enviar_emails: bool = typer.Option(True, "--enviar-emails/--sem-emails", help="Enviar os e-mails após separar os PDFs"),
+    data_inicial: str = typer.Option("", "--data-inicial", "-di", help="Data inicial (DD/MM/AAAA). Padrão: último fechamento"),
+    data_final: str = typer.Option("", "--data-final", "-df", help="Data final (DD/MM/AAAA). Padrão: último fechamento"),
+):
+    """Executa o fechamento do dia 30 (Modelo 001, modo '30' Finalizado) mesmo fora do dia 30."""
+    from datetime import datetime
+    from dateutil.relativedelta import relativedelta
+
+    di = str(_val(data_inicial, "")).strip()
+    df = str(_val(data_final, "")).strip()
+    if not di or not df:
+        agora = datetime.now()
+        meses_recuo = 0 if agora.day >= 20 else 1
+        ref_fim = agora - relativedelta(months=meses_recuo)
+        ref_ini = ref_fim - relativedelta(months=1)
+        di = di or ref_ini.replace(day=20).strftime("%d/%m/%Y")
+        df = df or ref_fim.replace(day=19).strftime("%d/%m/%Y")
+
+    _info(f"Fechamento Dia 30: filtro {di} até {df} | e-mail modo '30' (Finalizado)")
+    senior_fluxo(
+        usuario=usuario,
+        senha=senha,
+        abrir=abrir,
+        ambiente=ambiente,
+        timeout=timeout,
+        confidence=confidence,
+        selecionar_702=True,
+        modelo="001",
+        enviar_emails=enviar_emails,
+        data_inicial=di,
+        data_final=df,
+        modo="30",
     )
 
 
