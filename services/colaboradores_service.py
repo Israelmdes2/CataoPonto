@@ -49,12 +49,38 @@ class ColaboradoresService:
             col_email or COLUNA_EMAIL_PADRAO,
         )
 
+    @staticmethod
+    def _resolver_caminho_planilha(caminho_configurado: str | Path) -> Path:
+        """Resolve o caminho da planilha, aceitando variações com 'colaboradores' no nome."""
+        caminho = Path(caminho_configurado)
+        if caminho.is_file():
+            return caminho
+
+        diretorio = caminho if caminho.is_dir() else caminho.parent
+        if not diretorio.exists() or not diretorio.is_dir():
+            raise FileNotFoundError(f"Planilha de colaboradores não encontrada em: {caminho}")
+
+        candidatos = [
+            arquivo
+            for arquivo in diretorio.iterdir()
+            if arquivo.is_file()
+            and not arquivo.name.startswith("~$")
+            and arquivo.suffix.lower() == ".xlsx"
+            and "colaboradores" in arquivo.stem.lower()
+        ]
+        if not candidatos:
+            raise FileNotFoundError(f"Planilha de colaboradores não encontrada em: {caminho}")
+
+        escolhido = max(candidatos, key=lambda arquivo: arquivo.stat().st_mtime)
+        logger.info(f"Planilha de colaboradores localizada dinamicamente: {escolhido}")
+        return escolhido
+
     @classmethod
     def carregar_colaboradores(cls, caminho_arquivo: Optional[str] = None) -> List[Colaborador]:
         """Carrega os colaboradores ativos com matrícula e e-mail preenchidos."""
-        caminho = Path(caminho_arquivo or settings.PLANILHA_COLABORADORES_PATH)
-        if not caminho.exists():
-            raise FileNotFoundError(f"Planilha de colaboradores não encontrada em: {caminho}")
+        caminho = cls._resolver_caminho_planilha(
+            caminho_arquivo or settings.PLANILHA_COLABORADORES_PATH
+        )
 
         planilha = openpyxl.load_workbook(caminho, data_only=True)
         try:
